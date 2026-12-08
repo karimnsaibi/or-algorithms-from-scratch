@@ -4,7 +4,7 @@ Classic operations research and decision analysis methods implemented in plain
 Python and NumPy, without any solver library, and tested against SciPy.
 
 It started as my own Python solutions to exercises from my Business Analytics courses
-at Tunis Business School (Business Optimization, Decision & Game Theory, Production &
+at Tunis Business School (Business Optimization, decision analysis, Production &
 Operations Management). I then generalized them into reusable, tested solvers.
 
 | Module | Method | Handles |
