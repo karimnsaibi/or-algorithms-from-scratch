@@ -9,7 +9,7 @@ Operations Management). I then generalized them into reusable, tested solvers.
 
 | Module | Method | Handles |
 |---|---|---|
-| `simplex.py` | Two-phase simplex (tableau) | max/min, `<=` `>=` `=` constraints, negative right-hand sides, redundant rows, infeasible and unbounded problems, anti-cycling (Bland's rule), shadow prices, slacks, reduced costs, tableau-by-tableau trace |
+| `simplex.py` | Two-phase simplex (tableau) | max/min, `<=` `>=` `=` constraints, negative right-hand sides, redundant rows, infeasible and unbounded problems, anti-cycling (Bland's rule), shadow prices, slacks, reduced costs, sensitivity ranges, tableau-by-tableau trace |
 | `hungarian.py` | Hungarian method (assignment problem) | square and rectangular matrices, minimization or maximization |
 | `decision_tree.py` | Decision trees by backward induction | decision and chance nodes, nested sequential decisions, costs or profits, value of information |
 | `decision_criteria.py` | Decisions under uncertainty and risk | maximax, maximin, Hurwicz, Laplace, minimax regret, expected value (EMV), EVPI |
@@ -54,6 +54,13 @@ for 2 weeks (165,000 TND), and perfect information about the strike is worth 16,
 python -m examples.strike_production_plan
 ```
 
+## Interactive app
+
+```
+streamlit run app.py
+```
+Edit the numbers and see the optimum, sensitivity ranges, feasible region and each simplex tableau.
+
 ## Use it in your own code
 
 ```python
@@ -66,13 +73,15 @@ print(result.summary())
 
 ## How it is tested
 
-`pytest` runs 371 tests, including:
+`pytest` runs 492 tests, including:
 - **150 random linear programs** (2–6 variables and constraints, mixed `<=`/`>=`/`=`) solved by
   both this simplex and SciPy's HiGHS solver: same status (optimal / infeasible / unbounded),
   same optimum, feasible solution, and shadow prices that form a valid optimal dual
   (strong duality and dual feasibility).
 - **200 random assignment problems** (square and rectangular) checked against
   `scipy.optimize.linear_sum_assignment`.
+- **Sensitivity ranges**: on 60 random programs, a coefficient or right-hand side is moved inside
+  its range and SciPy re-solves the problem to confirm the plan or shadow price still holds.
 - Known textbook results: Beale's cycling example, redundant equalities, the course cases above.
 
 ## Run it

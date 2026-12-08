@@ -27,6 +27,8 @@ class LPResult:
     shadow_prices: np.ndarray | None = None   # d(objective) / d(b_i), one per constraint
     slacks: np.ndarray | None = None          # b_i - A_i @ x (0 = binding constraint)
     reduced_costs: np.ndarray | None = None   # how much c_j must improve before x_j enters
+    c_ranges: np.ndarray | None = None        # (n, 2): c_j values keeping the same optimal basis
+    b_ranges: np.ndarray | None = None        # (m, 2): b_i values keeping the same shadow prices
     iterations: int = 0
     history: list = field(default_factory=list)   # tableau snapshots when trace=True
 
@@ -41,6 +43,11 @@ class LPResult:
         lines.append('Constraints (slack, shadow price):')
         lines += [f'  {n:<20} {s:>12,.4f} {p:>12,.4f}'
                   for n, s, p in zip(con_names, self.slacks, self.shadow_prices)]
+        lines.append('Sensitivity (objective coefficients):')
+        lines += [f'  {n:<20} {lo:>12,.4f} to {hi:,.4f}' for n, (lo, hi) in zip(var_names, self.c_ranges)]
+        if self.b_ranges is not None:
+            lines.append('Sensitivity (right-hand sides):')
+            lines += [f'  {n:<20} {lo:>12,.4f} to {hi:,.4f}' for n, (lo, hi) in zip(con_names, self.b_ranges)]
         return '\n'.join(lines)
 
 
@@ -143,6 +150,42 @@ class SimplexSolver:
         self.history.append({'basis': list(basis), 'tableau': T.copy(),
                              'reduced_costs': reduced.copy(), 'value': value})
 
+    # ------------------------------------------------------------ sensitivity
+    def _cost_ranges(self, T, basis, reduced, sign):
+        """Interval of each c_j (others fixed) for which the final basis stays optimal."""
+        nonbasic = [k for k in range(self.n_real) if k not in basis]
+        ranges = np.zeros((self.n, 2))
+        for j in range(self.n):
+            low, high = -np.inf, np.inf             # allowed change of the internal (max) cost
+            if j in basis:
+                row = T[basis.index(j)]
+                for k in nonbasic:                  # keep z_k - c_k + delta * T[r, k] >= 0
+                    if row[k] > EPS:
+                        low = max(low, -max(reduced[k], 0.0) / row[k])
+                    elif row[k] < -EPS:
+                        high = min(high, -max(reduced[k], 0.0) / row[k])
+            else:
+                high = max(reduced[j], 0.0)
+            if sign < 0:
+                low, high = -high, -low
+            ranges[j] = self.c[j] + low, self.c[j] + high
+        return ranges
+
+    def _rhs_ranges(self, B, x_basic):
+        """Interval of each b_i (others fixed) for which the final basis stays feasible."""
+        inverse = np.linalg.inv(B)
+        ranges = np.zeros((self.m, 2))
+        for i in range(self.m):
+            direction = self.row_sign[i] * inverse[:, i]
+            low, high = -np.inf, np.inf
+            for value, d in zip(x_basic, direction):
+                if d > EPS:
+                    low = max(low, -max(value, 0.0) / d)
+                elif d < -EPS:
+                    high = min(high, -max(value, 0.0) / d)
+            ranges[i] = self.b[i] + low, self.b[i] + high
+        return ranges
+
     # ------------------------------------------------------------------ solve
     def solve(self) -> LPResult:
         self.history = []
@@ -203,6 +246,9 @@ class SimplexSolver:
             shadow_prices=shadow,
             slacks=self.b - self.A @ x,
             reduced_costs=reduced[:self.n],
+            c_ranges=self._cost_ranges(T, basis, reduced, sign),
+            # not defined when redundant rows were dropped
+            b_ranges=self._rhs_ranges(B, T[:, -1]) if len(rows) == self.m else None,
             iterations=pivots,
             history=self.history,
         )
