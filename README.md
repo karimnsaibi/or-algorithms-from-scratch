@@ -14,6 +14,8 @@ Operations Management). I then generalized them into reusable, tested solvers.
 | `decision_tree.py` | Decision trees by backward induction | decision and chance nodes, nested sequential decisions, costs or profits, value of information |
 | `decision_criteria.py` | Decisions under uncertainty and risk | maximax, maximin, Hurwicz, Laplace, minimax regret, expected value (EMV), EVPI |
 
+**Try it live:** https://or-solvers.streamlit.app
+
 ## Worked business cases
 
 ### 1. Production mix (linear programming)
