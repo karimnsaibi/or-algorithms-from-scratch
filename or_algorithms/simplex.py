@@ -29,6 +29,7 @@ class LPResult:
     reduced_costs: np.ndarray | None = None   # how much c_j must improve before x_j enters
     c_ranges: np.ndarray | None = None        # (n, 2): c_j values keeping the same optimal basis
     b_ranges: np.ndarray | None = None        # (m, 2): b_i values keeping the same shadow prices
+    column_names: list = field(default_factory=list)  # tableau columns: x, s(lack), e (surplus), a(rtificial)
     iterations: int = 0
     history: list = field(default_factory=list)   # tableau snapshots when trace=True
 
@@ -95,6 +96,9 @@ class SimplexSolver:
         self.n_real = self.n + n_slack          # columns that survive into Phase II
         S = np.zeros((self.m, N))
         S[:, :self.n] = A
+        kinds = [('s' if s == '<=' else 'e', i) for i, s in enumerate(senses) if s != '=']
+        kinds += [('a', i) for i, s in enumerate(senses) if s != '<=']
+        self.column_names = [f'x{j + 1}' for j in range(self.n)] + [f'{k}{i + 1}' for k, i in kinds]
         basis = []
         k_slack, k_art = self.n, self.n_real
         self.slack_col = {}
@@ -147,7 +151,7 @@ class SimplexSolver:
             pivots += 1
 
     def _snapshot(self, T, basis, reduced, value):
-        self.history.append({'basis': list(basis), 'tableau': T.copy(),
+        self.history.append({'phase': self.phase, 'basis': list(basis), 'tableau': T.copy(),
                              'reduced_costs': reduced.copy(), 'value': value})
 
     # ------------------------------------------------------------ sensitivity
@@ -196,13 +200,15 @@ class SimplexSolver:
         pivots = 0
 
         # Phase I: maximize -(sum of artificials)
+        self.phase = 1 if N > self.n_real else 2
         if N > self.n_real:
             cost1 = np.zeros(N)
             cost1[self.n_real:] = -1.0
             _, p = self._optimize(T, basis, cost1, allowed=range(N))
             pivots += p
             if cost1[basis] @ T[:, -1] < -1e-7:
-                return LPResult('infeasible', iterations=pivots, history=self.history)
+                return LPResult('infeasible', iterations=pivots, history=self.history,
+                                column_names=self.column_names)
             # Drive artificial variables still in the basis (at zero) out of it.
             for r in range(len(basis) - 1, -1, -1):
                 if basis[r] >= self.n_real:
@@ -219,13 +225,15 @@ class SimplexSolver:
             T = np.hstack([T[:, :self.n_real], T[:, -1:]])
 
         # Phase II: the real objective (always maximized internally)
+        self.phase = 2
         sign = 1.0 if self.maximize else -1.0
         cost2 = np.zeros(self.n_real)
         cost2[:self.n] = sign * self.c
         status, p = self._optimize(T, basis, cost2, allowed=range(self.n_real))
         pivots += p
         if status == 'unbounded':
-            return LPResult('unbounded', iterations=pivots, history=self.history)
+            return LPResult('unbounded', iterations=pivots, history=self.history,
+                            column_names=self.column_names)
 
         values = np.zeros(self.n_real)
         values[basis] = T[:, -1]
@@ -249,6 +257,7 @@ class SimplexSolver:
             c_ranges=self._cost_ranges(T, basis, reduced, sign),
             # not defined when redundant rows were dropped
             b_ranges=self._rhs_ranges(B, T[:, -1]) if len(rows) == self.m else None,
+            column_names=self.column_names,
             iterations=pivots,
             history=self.history,
         )

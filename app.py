@@ -72,10 +72,13 @@ with lp_tab:
             if n == 2:
                 st.plotly_chart(feasible_region(A, b, senses, r.x, names))
             with st.expander(f'Simplex tableaus ({r.iterations} pivots)'):
+                st.caption('s = slack, e = surplus, a = artificial; the number is the constraint.')
+                two_phase = r.history[0]['phase'] == 1
                 for step, snap in enumerate(r.history):
                     width = snap['tableau'].shape[1] - 1
-                    labels = [names[j] if j < n else f's{j - n + 1}' for j in range(width)]
-                    st.text(f'Step {step}\n' + format_tableau(snap, labels))
+                    phase = ' (phase I: find a feasible point)' if snap['phase'] == 1 else ' (phase II: optimize)'
+                    st.text(f'Step {step}{phase if two_phase else ""}')
+                    st.text(format_tableau(snap, r.column_names[:width]))
 
 with assign_tab:
     st.write('Give each worker (row) one job (column) at the lowest total cost, or the highest total value.')

@@ -75,7 +75,7 @@ print(result.summary())
 
 ## How it is tested
 
-`pytest` runs 492 tests, including:
+`pytest` runs 493 tests, including:
 - **150 random linear programs** (2–6 variables and constraints, mixed `<=`/`>=`/`=`) solved by
   both this simplex and SciPy's HiGHS solver: same status (optimal / infeasible / unbounded),
   same optimum, feasible solution, and shadow prices that form a valid optimal dual

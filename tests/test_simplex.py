@@ -130,3 +130,10 @@ def test_shadow_prices_match_scipy_on_nondegenerate_case():
     _, obj, shadow = scipy_solve(c, A, b, senses, True)
     assert mine.objective == pytest.approx(obj)
     np.testing.assert_allclose(mine.shadow_prices, shadow, atol=1e-8)
+
+
+def test_tableau_columns_are_named_by_type_and_constraint():
+    r = solve_lp([2, 3], [[1, 1], [1, 0], [0, 1]], [4, 1, 3], ['>=', '=', '<='], maximize=False, trace=True)
+    assert r.column_names == ['x1', 'x2', 'e1', 's3', 'a1', 'a2']
+    assert r.history[0]['phase'] == 1 and r.history[-1]['phase'] == 2
+    assert r.history[-1]['tableau'].shape[1] - 1 == 4      # artificials are gone in phase II

@@ -20,7 +20,7 @@ A furniture maker earns $70 per desk and $50 per chair. The best plan is 40 desk
 ## What was hard
 - **Constraints of type >= and =** need a starting point: phase I of the simplex finds one.
 - **Cycling:** on degenerate problems the simplex can loop forever. Bland's rule prevents it.
-- **Trusting the results:** a solver that runs is not a solver that is right. 492 tests compare the
+- **Trusting the results:** a solver that runs is not a solver that is right. 493 tests compare the
   results with SciPy on random problems.
 
 ## Limits
